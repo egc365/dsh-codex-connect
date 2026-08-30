@@ -25,20 +25,20 @@ vi.mock('@earendil-works/pi-ai/providers/openai-codex', async importOriginal => 
 afterEach(() => { observed.length = 0; vi.unstubAllGlobals() })
 
 describe('context-window request snapshots', () => {
-  it('streams a prepared call with its captured window while new calls use the updated window and unchanged output budget', async () => {
+  // rc.7 backport: PiAiAdapter.prepareCall does not exist in DSH 0.1.0-rc.7; the adapter resolves the
+  // context window at stream time, so each stream observes the override current at that moment.
+  it('streams each call with the context window current at stream time and an unchanged output budget', async () => {
     vi.stubGlobal('fetch', () => { throw new Error('Network is forbidden in this test') })
     const credentials = {
       read: async () => ({ type: 'oauth', access: 'offline-test-access', refresh: 'offline-test-refresh', expires: Date.now() + 3_600_000 }),
     } as unknown as OpenAICodexCredentialStore
     const overrides = { 'gpt-5.6-sol': 350_000 }
     const adapter = createOpenAICodexAdapter(credentials, () => undefined, undefined, undefined, undefined, undefined, () => overrides)
-    const prepared = await adapter.prepareCall('openai-codex', 'gpt-5.6-sol')
-    overrides['gpt-5.6-sol'] = 300_000
-    const current = await adapter.prepareCall('openai-codex', 'gpt-5.6-sol')
     const options = { provider: 'openai-codex', model: 'gpt-5.6-sol', messages: [], maxTokens: 1024 }
-    for (const call of [prepared, current]) {
+    for (const window of [350_000, 300_000]) {
+      overrides['gpt-5.6-sol'] = window
       const events: unknown[] = []
-      for await (const event of call.stream(options)) events.push(event)
+      for await (const event of adapter.stream(options)) events.push(event)
       expect(events).toContainEqual({
         type: 'finish', reason: { kind: 'error', failure: { code: 'PI_AI_ERROR', message: 'offline stream capture' } },
       })

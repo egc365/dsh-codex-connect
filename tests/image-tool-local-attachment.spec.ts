@@ -63,7 +63,7 @@ describe('Codex image generation with DSH attachment normalization', () => {
     context = ctx
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime, { mode: 'native' })
-    await ctx.plugin(LocalAttachmentStore, { dshHome: root, normalizedImageMaxDimension: 2048 })
+    await ctx.plugin(LocalAttachmentStore, { dshHome: root }) // rc.7: no normalizedImageMaxDimension
     const assets = new OpenAICodexImageAssetStore(root)
     ctx.provide('openaiCodexTransport', {
       apiVersion: 1,
@@ -90,7 +90,8 @@ describe('Codex image generation with DSH attachment normalization', () => {
     if (result.isError) throw new Error('expected image generation to succeed')
     expect(result.value).toMatchObject({ images: [{
       original: { mediaType: 'image/png', width: 4096, height: 2160, bytes: PNG_4K.byteLength },
-      preview: { mediaType: 'image/png', width: 2048, height: 1080 },
+      // rc.7 backport: DSH 0.1.0-rc.7 attachment-local has no preview normalization; preview keeps original dimensions.
+      preview: { mediaType: 'image/png', width: 4096, height: 2160 },
     }] })
     const value = result.value as { images: Array<{ original: { assetId: string } }> }
     const stored = await assets.read('session-normalized', value.images[0]!.original.assetId)

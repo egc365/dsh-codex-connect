@@ -4,7 +4,7 @@ const packageJson = JSON.parse(await readFile(new URL('../package.json', import.
 const failures = []
 
 if (packageJson.name !== 'dsh-codex-connect') failures.push('package name must be dsh-codex-connect')
-if (!/^0\.1\.0-alpha\.[1-9]\d*(?:\.\d+)?$/u.test(packageJson.version)) failures.push('package version must be a 0.1.0 alpha release')
+if (!/^0\.1\.0-alpha\.[1-9]\d*(?:\.\d+){0,2}$/u.test(packageJson.version)) failures.push('package version must be a 0.1.0 alpha release')
 if (packageJson.publishConfig?.tag !== 'alpha') failures.push('publishConfig.tag must be alpha')
 if (packageJson.displayName !== 'Codex Connect') failures.push('displayName mismatch')
 if (packageJson.description !== 'ChatGPT OAuth and Codex models for DeepSeek Harness.') failures.push('description mismatch')
@@ -57,7 +57,7 @@ if (!chineseReadme.includes('使用你当前 GPT 订阅计划提供的图片生�
 try {
   const manifest = JSON.parse(await readFile(new URL('../update-highlights.json', import.meta.url), 'utf8'))
   const validKinds = new Set(['trusted-origins', 'runtime-compatibility', 'quota-fast-mode', 'dsh-rc7', 'search-stability', 'image-generation', 'oauth-history', 'model-visibility', 'proxy-connection'])
-  const versionPattern = /^0\.1\.0-alpha\.[1-9]\d*(?:\.\d+)?$/u
+  const versionPattern = /^0\.1\.0-alpha\.[1-9]\d*(?:\.\d+){0,2}$/u
   if (manifest?.schemaVersion !== 1 || !Array.isArray(manifest?.releases) || manifest.releases.length > 256) {
     failures.push('update-highlights.json must use schemaVersion 1 with at most 256 releases')
   } else {
@@ -79,10 +79,15 @@ try {
         seen.add(key)
       }
     }
-    const currentMatch = /^0\.1\.0-alpha\.4\.(\d+)$/u.exec(packageJson.version)
+    // A third segment marks a downstream backport build (e.g. 4.21.7 = upstream 4.21 on DSH rc.7);
+    // it follows every upstream Alpha 4 release through its base version.
+    const currentMatch = /^0\.1\.0-alpha\.4\.(\d+)(?:\.(\d+))?$/u.exec(packageJson.version)
     const expectedVersions = currentMatch === null
       ? []
-      : Array.from({ length: Number(currentMatch[1]) - 4 }, (_, index) => `0.1.0-alpha.4.${index + 5}`)
+      : [
+          ...Array.from({ length: Number(currentMatch[1]) - 4 }, (_, index) => `0.1.0-alpha.4.${index + 5}`),
+          ...(currentMatch[2] === undefined ? [] : [packageJson.version]),
+        ]
     if (releaseVersions.join('\n') !== expectedVersions.join('\n')) {
       failures.push('update-highlights.json must contain every Alpha 4 release from 4.5 through the package version in order')
     }

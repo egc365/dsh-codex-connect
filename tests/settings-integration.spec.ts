@@ -56,13 +56,11 @@ describe('OpenAI Codex Host settings integration', () => {
     await ctx.plugin(MemorySettings)
     const plugin = await ctx.plugin(OpenAICodex, {})
 
-    expect(ctx.llm.listConfigurableProviders()).toContainEqual({
-      provider: 'openai-codex',
-      displayName: 'openai-codex',
-      settingsNs: 'llm-pi-ai',
-      settingsPath: ['providers', 'openai-codex'],
-      declared: false,
-    })
+    // rc.7 backport: DSH 0.1.0-rc.7 deliberately keeps OAuth-only providers out of the
+    // API-key configurable directory (llm-pi-ai directoryEntries filters on
+    // catalogProviderTakesApiKey), so openai-codex must NOT appear there; the plugin's
+    // own OAuth settings card is the configuration surface on this host version.
+    expect(ctx.llm.listConfigurableProviders().some(entry => entry.provider === 'openai-codex')).toBe(false)
     const descriptor = ctx.settings.describe().find(entry => entry.ns === OpenAICodex.OPENAI_CODEX_SETTINGS_NS)
     expect(descriptor?.value).toEqual(OpenAICodex.DEFAULT_OPENAI_CODEX_SETTINGS)
     const fullCatalog = await ctx.llm.listModels(OpenAICodex.OPENAI_CODEX_PROVIDER)
@@ -106,13 +104,9 @@ describe('OpenAI Codex Host settings integration', () => {
     await expect(ctx.web.search({ query: 'disabled again' })).rejects.toMatchObject({ code: 'WEB_PROVIDER_UNAVAILABLE' })
 
     await plugin.dispose()
-    expect(ctx.llm.listConfigurableProviders()).toContainEqual({
-      provider: 'openai-codex',
-      displayName: 'openai-codex',
-      settingsNs: 'llm-pi-ai',
-      settingsPath: ['providers', 'openai-codex'],
-      declared: false,
-    })
+    // rc.7 backport: the host directory never carries the OAuth-only openai-codex row
+    // on DSH 0.1.0-rc.7 (see the comment above), before or after plugin disposal.
+    expect(ctx.llm.listConfigurableProviders().some(entry => entry.provider === 'openai-codex')).toBe(false)
     await piAi.dispose()
     expect(ctx.llm.listConfigurableProviders()).toEqual([])
   })

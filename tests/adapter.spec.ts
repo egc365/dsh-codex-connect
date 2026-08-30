@@ -4,9 +4,6 @@ import {
   createOpenAICodexAdapter,
   createOpenAICodexProfile,
   openAICodexModelCatalog,
-  OPENAI_CODEX_MAX_REQUEST_IMAGE_BYTES,
-  OPENAI_CODEX_REQUEST_IMAGE_MAX_BYTES,
-  OPENAI_CODEX_REQUEST_IMAGE_PIXEL_BUDGET,
   OPENAI_CODEX_TRANSPORT,
   withOpenAICodexContextWindowOverrides,
 } from '../src/adapter.ts'
@@ -20,16 +17,7 @@ describe('OpenAI Codex rc.2 adapter profile', () => {
     expect(Config({ models: [] }).models).toEqual([])
   })
 
-  it('supplies all request-image defaults required by ResolvedPiAiProviderProfile', () => {
-    const profile = createOpenAICodexProfile(openaiCodexProvider())
-
-    expect(profile.maxRequestImageBytes).toBe(OPENAI_CODEX_MAX_REQUEST_IMAGE_BYTES)
-    expect(profile.requestImagePixelBudget).toBe(OPENAI_CODEX_REQUEST_IMAGE_PIXEL_BUDGET)
-    expect(profile.requestImageMaxBytes).toBe(OPENAI_CODEX_REQUEST_IMAGE_MAX_BYTES)
-    expect(profile.maxRequestImageBytes).toBe(20 * 1024 * 1024)
-    expect(profile.requestImagePixelBudget).toBe(2048 * 2048)
-    expect(profile.requestImageMaxBytes).toBe(1024 * 1024)
-  })
+  // rc.7 backport: ResolvedPiAiProviderProfile has no request-image fields in DSH 0.1.0-rc.7.
 
   it('uses the finite SSE transport for completed one-shot requests', () => {
     const profile = createOpenAICodexProfile(openaiCodexProvider())
@@ -104,17 +92,14 @@ describe('context-window overrides', () => {
     expect(provider.getModels()[0]!.contextWindow).toBe(baseline[0]!.contextWindow)
   })
 
-  it('refreshes resolved budgets without changing an already prepared call or output limits', async () => {
+  it('refreshes resolved budgets when overrides change (rc.7: resolveModel, no prepareCall)', async () => {
     const target = 'gpt-5.6-sol'
     let overrides: Record<string, number> | undefined = { [target]: 350_000 }
     const adapter = createOpenAICodexAdapter({} as OpenAICodexCredentialStore, () => undefined,
       undefined, undefined, undefined, undefined, () => overrides)
-    const first = await adapter.prepareCall(OPENAI_CODEX_PROVIDER, target)
-    expect(first.model.context?.contextWindow).toBe(350_000)
+    expect((await adapter.resolveModel(OPENAI_CODEX_PROVIDER, target)).context?.contextWindow).toBe(350_000)
     overrides[target] = 300_000
-    const next = await adapter.prepareCall(OPENAI_CODEX_PROVIDER, target)
-    expect(next.model.context?.contextWindow).toBe(300_000)
-    expect(first.model.context?.contextWindow).toBe(350_000)
+    expect((await adapter.resolveModel(OPENAI_CODEX_PROVIDER, target)).context?.contextWindow).toBe(300_000)
     overrides = undefined
     const baseline = openaiCodexProvider().getModels().find(model => model.id === target)!
     expect((await adapter.resolveModel(OPENAI_CODEX_PROVIDER, target)).context?.contextWindow).toBe(baseline.contextWindow)

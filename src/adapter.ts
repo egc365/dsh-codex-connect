@@ -1,6 +1,6 @@
 /** OpenAI Codex adapter assembled from public dsh-llm-pi-ai extension points. */
 
-import { createModels, defaultProviderAuthContext } from '@earendil-works/pi-ai'
+import { createModels } from '@earendil-works/pi-ai'
 import type { Context as PiContext, MutableModels, Provider, SimpleStreamOptions } from '@earendil-works/pi-ai'
 import { openaiCodexProvider } from '@earendil-works/pi-ai/providers/openai-codex'
 import { resolveRetryPolicy } from '@deepseek-ai/dsh-llm'
@@ -123,9 +123,6 @@ export function createOpenAICodexProfile(
     displayName: 'OpenAI Codex',
     transport: OPENAI_CODEX_TRANSPORT,
     streamIdleTimeoutMs: OPENAI_CODEX_STREAM_IDLE_TIMEOUT_MS,
-    maxRequestImageBytes: OPENAI_CODEX_MAX_REQUEST_IMAGE_BYTES,
-    requestImagePixelBudget: OPENAI_CODEX_REQUEST_IMAGE_PIXEL_BUDGET,
-    requestImageMaxBytes: OPENAI_CODEX_REQUEST_IMAGE_MAX_BYTES,
     retryPolicy: resolveRetryPolicy(undefined, 'dsh-codex-connect retryPolicy'),
     configuredMaxTokens: new Map(),
     piProvider: requestProvider(effectiveProvider, fastMode, proxyManager, resolveProxyUrl),
@@ -207,7 +204,6 @@ export function createOpenAICodexAdapter(
       const operation = async () => (await models.getAuth(OPENAI_CODEX_PROVIDER))?.auth.apiKey
       return proxyManager?.run(resolveProxyUrl?.(), operation) ?? operation()
     },
-    auth: { credentials, authContext: defaultProviderAuthContext() },
     resolveAttachments,
   })
 }
